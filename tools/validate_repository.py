@@ -94,8 +94,18 @@ def _validate_metadata(errors: list[str]) -> None:
         errors.append("requires-python must remain exactly '>=3.9'")
     if not re.search(r"^dependencies\s*=\s*\[\s*\]\s*$", text, re.MULTILINE):
         errors.append("runtime dependencies must remain an explicit empty list")
-    if 'requires = ["setuptools==82.0.1"]' not in text:
-        errors.append("build backend dependency must remain pinned to setuptools==82.0.1")
+    expected_backend = (
+        "\"setuptools==83.0.0; python_version >= '3.10'\"",
+        "\"setuptools==82.0.1; python_version < '3.10'\"",
+    )
+    build_requires = re.search(r"^requires\s*=\s*\[(.*?)\]", text, re.MULTILINE | re.DOTALL)
+    if build_requires is None or any(
+        pin not in build_requires.group(1) for pin in expected_backend
+    ):
+        errors.append(
+            "build backend must remain pinned to setuptools==83.0.0 on Python >=3.10 "
+            "and setuptools==82.0.1 on Python <3.10"
+        )
     # Build requirements cannot be queried reliably without downloading their
     # metadata.  The required Python 3.9 package-build matrix below is the
     # authoritative compatibility check for this exact offline pin.
